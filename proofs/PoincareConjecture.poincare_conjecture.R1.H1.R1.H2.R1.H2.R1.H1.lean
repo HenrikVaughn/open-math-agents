@@ -43,11 +43,8 @@ theorem isZero_contractible (X : Type) [TopologicalSpace X] [ContractibleSpace X
       (TopCat.of X)).homology k) := by
   obtain ⟨e⟩ := ContractibleSpace.hequiv_unit X
   obtain ⟨φ⟩ := homology_iso_of_hequiv k e
-  have h0 : IsZero (((singularHomologyFunctor AddCommGrpCat k).obj (AddCommGrpCat.of ℤ)).obj
-      (TopCat.of Unit)) :=
-    isZero_singularHomologyFunctor_of_totallyDisconnectedSpace AddCommGrpCat k
-      (AddCommGrpCat.of ℤ) (TopCat.of Unit) hk
-  exact h0.of_iso φ
+  exact (isZero_singularHomologyFunctor_of_totallyDisconnectedSpace AddCommGrpCat k
+    (AddCommGrpCat.of ℤ) (TopCat.of Unit) hk).of_iso φ
 
 theorem chains_mono {X : Type} [TopologicalSpace X] (A : Set X) (n : ℕ) :
     Mono ((((singularChainComplexFunctor AddCommGrpCat).obj (AddCommGrpCat.of ℤ)).map
@@ -66,9 +63,8 @@ theorem homology_mono {X : Type} [TopologicalSpace X] (A : Set X) [ContractibleS
       (((singularChainComplexFunctor AddCommGrpCat).obj (AddCommGrpCat.of ℤ)).map
         (TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩ : TopCat.of A ⟶ TopCat.of X)) k) := by
   obtain ⟨y, ⟨H⟩⟩ := id_nullhomotopic A
-  let r : TopCat.of X ⟶ TopCat.of A := TopCat.ofHom (ContinuousMap.const X y)
   have hh : TopCat.Homotopy
-      ((TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩ : TopCat.of A ⟶ TopCat.of X) ≫ r)
+      ((TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩ : TopCat.of A ⟶ TopCat.of X) ≫ (TopCat.ofHom (ContinuousMap.const X y)))
       (𝟙 (TopCat.of A)) := H.symm
   have h1 := hh.congr_homologyMap_singularChainComplexFunctor (AddCommGrpCat.of ℤ) k
   rw [CategoryTheory.Functor.map_comp, HomologicalComplex.homologyMap_comp,
@@ -82,18 +78,15 @@ theorem OMA.solution :
     OMA.R_PoincareConjecture_poincare_conjecture_R1_H1_R1_H2_R1_H2_R1.H1 := by
   unfold OMA.R_PoincareConjecture_poincare_conjecture_R1_H1_R1_H2_R1_H2_R1.H1
   intro X _ A _ n hn C i
-  have hmono : Mono i := HomologicalComplex.mono_of_mono_f _ (fun k => chains_mono A k)
   have hS : (ShortComplex.cokernelSequence i).ShortExact :=
-    { exact := ShortComplex.cokernelSequence_exact _, mono_f := hmono }
-  have hz : IsZero ((C.obj (TopCat.of A)).homology n) := isZero_contractible A n (by omega)
+    { exact := ShortComplex.cokernelSequence_exact _, mono_f := (HomologicalComplex.mono_of_mono_f _ (fun k => chains_mono A k)) }
   have hrel : (ComplexShape.down ℕ).Rel n (n - 1) := by
     show n - 1 + 1 = n
     omega
   have hmg : Mono (HomologicalComplex.homologyMap (cokernel.π i) n) := by
     apply (hS.homology_exact₂ n).mono_g
-    exact hz.eq_of_src _ _
+    exact (isZero_contractible A n (by omega)).eq_of_src _ _
   have heg : Epi (HomologicalComplex.homologyMap (cokernel.π i) n) := by
     apply (hS.homology_exact₃ n (n - 1) hrel).epi_f
-    have hm : Mono (HomologicalComplex.homologyMap i (n - 1)) := homology_mono A (n - 1)
-    exact (hS.homology_exact₁ n (n - 1) hrel).mono_g_iff.mp hm
+    exact (hS.homology_exact₁ n (n - 1) hrel).mono_g_iff.mp (homology_mono A (n - 1))
   exact isIso_of_mono_of_epi _

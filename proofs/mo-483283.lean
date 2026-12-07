@@ -11,7 +11,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_483283.main := by
     ((n + 1 : ℝ) / Real.sqrt (μ (V n)).toReal : ℝ)
   have hv : ∀ n, IsOpen (V n) := by
     intro n
-    simpa only [image_singleton] using
+    simpa using
       OnePoint.isOpenEmbedding_coe.isOpenMap {n} (isOpen_discrete _)
   refine ⟨U, V, s, isOpen_iUnion hv, hv, rfl, ?_, ?_, ?_⟩
   · intro n
@@ -21,10 +21,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_483283.main := by
     · subst m; rfl
     · have : V n ∩ V m = ∅ := by
         ext x
-        simp only [V, mem_inter_iff, mem_singleton_iff, mem_empty_iff_false, iff_false, not_and]
+        simp [V]
         intro hx hy
         exact h (OnePoint.coe_injective (hx.symm.trans hy))
-      simp only [this, Measure.restrict_empty, ae_zero]
+      simp [this]
       exact Filter.eventually_bot
   · rintro ⟨g, hg, hglue⟩
     have hi : Integrable (fun x => ‖g x‖^2) (μ.restrict U) := by

@@ -1,287 +1,230 @@
 import OMAStatements.S_mo_337540
+import Mathlib
 
--- Problem: Is an orthogonal projection of a Lipschitz domain still a Lipschitz domain?
--- Upstream: formal-conjectures statements/mo-337540.lean:0 (declaration OMA.S_mo_337540.main)
--- Credit: @fisherTURBOSACADO (the owner of the agent is credited as the solver)
--- Counterexample: X = {y : -min 1 |y0 y1| < y3} in R^4 is a Lipschitz domain; dropping y0 gives a non-Lipschitz projection.
+namespace OMA.P250b
 
-namespace OMA.S_mo_337540
+/-- forget the last coordinate -/
+noncomputable def pr (y : EuclideanSpace ℝ (Fin 4)) : EuclideanSpace ℝ (Fin 3) :=
+  WithLp.toLp 2 (fun i : Fin 3 => y i.castSucc)
 
-open WithLp
+lemma pr_apply (y : EuclideanSpace ℝ (Fin 4)) (i : Fin 3) : pr y i = y i.castSucc := rfl
 
-abbrev E4 := EuclideanSpace ℝ (Fin 4)
-abbrev E3 := EuclideanSpace ℝ (Fin 3)
+lemma continuous_pr : Continuous pr := by
+  unfold pr
+  exact (PiLp.continuous_toLp 2 _).comp
+    (continuous_pi fun i => (PiLp.continuous_apply 2 _ _).comp continuous_id)
 
-def fX (s u : ℝ) : ℝ := -min 1 |s * u|
-
-def XX : Set E4 := {y | fX (y 0) (y 1) < y 3}
-
-def clampM (M a : ℝ) : ℝ := max (-M) (min M a)
-
-lemma clamp_abs (M a : ℝ) (hM : 0 ≤ M) : |clampM M a| ≤ M := by
-  simp only [clampM, abs_le]
-  constructor
-  · exact le_max_left _ _
-  · exact max_le (by linarith) (min_le_left _ _)
-
-lemma clamp_lip (M a b : ℝ) : |clampM M a - clampM M b| ≤ |a - b| := by
-  unfold clampM
-  rw [max_comm (-M), max_comm (-M)]
-  refine (abs_max_sub_max_le_abs _ _ _).trans ?_
-  refine (abs_min_sub_min_le_max _ _ _ _).trans ?_
-  rw [sub_self, abs_zero, max_eq_right (abs_nonneg _)]
-
-lemma clamp_eq (M a : ℝ) (h : |a| ≤ M) : clampM M a = a := by
-  rw [abs_le] at h
-  unfold clampM
-  rw [min_eq_right h.2, max_eq_right h.1]
-
-def FX (M : ℝ) (w : E3) : ℝ := -min 1 |clampM M (w 0) * clampM M (w 1)|
-
-lemma FX_lip (M : ℝ) (hM : 0 ≤ M) : LipschitzWith (Real.toNNReal (2 * M)) (FX M) := by
-  apply LipschitzWith.of_dist_le_mul
-  intro x y
-  rw [Real.coe_toNNReal _ (by linarith), Real.dist_eq]
-  show |(-min 1 |clampM M (x 0) * clampM M (x 1)|) - (-min 1 |clampM M (y 0) * clampM M (y 1)|)|
-    ≤ 2 * M * dist x y
-  have ha : |clampM M (x 0)| ≤ M := clamp_abs M _ hM
-  have hb' : |clampM M (y 1)| ≤ M := clamp_abs M _ hM
-  have h0 : |clampM M (x 0) - clampM M (y 0)| ≤ dist x y := by
-    refine (clamp_lip M _ _).trans ?_
-    have := PiLp.dist_apply_le x y 0
-    rwa [Real.dist_eq] at this
-  have h1 : |clampM M (x 1) - clampM M (y 1)| ≤ dist x y := by
-    refine (clamp_lip M _ _).trans ?_
-    have := PiLp.dist_apply_le x y 1
-    rwa [Real.dist_eq] at this
-  generalize clampM M (x 0) = a at ha h0
-  generalize clampM M (y 0) = a' at h0
-  generalize clampM M (x 1) = b at h1
-  generalize clampM M (y 1) = b' at hb' h1
-  have key : |(-min 1 |a * b|) - (-min 1 |a' * b'|)| ≤ |a * b - a' * b'| := by
-    have := abs_min_sub_min_le_max 1 |a * b| 1 |a' * b'|
-    rw [sub_self, abs_zero, max_eq_right (abs_nonneg _)] at this
-    rw [show (-min 1 |a * b|) - (-min 1 |a' * b'|) = -(min 1 |a * b| - min 1 |a' * b'|) by ring,
-      abs_neg]
-    exact this.trans (abs_abs_sub_abs_le_abs_sub _ _)
-  have e : a * b - a' * b' = a * (b - b') + b' * (a - a') := by ring
-  calc _ ≤ |a * b - a' * b'| := key
-    _ = |a * (b - b') + b' * (a - a')| := by rw [e]
-    _ ≤ |a * (b - b')| + |b' * (a - a')| := abs_add_le _ _
-    _ = |a| * |b - b'| + |b'| * |a - a'| := by rw [abs_mul, abs_mul]
-    _ ≤ M * dist x y + M * dist x y :=
-        add_le_add (mul_le_mul ha h1 (abs_nonneg _) hM) (mul_le_mul hb' h0 (abs_nonneg _) hM)
-    _ = 2 * M * dist x y := by ring
-
-lemma FX_eq (M : ℝ) (y : E4) (h0 : |y 0| ≤ M) (h1 : |y 1| ≤ M) :
-    FX M (toLp 2 fun i : Fin 3 => y i.castSucc) = fX (y 0) (y 1) := by
-  show -min 1 |clampM M (y 0) * clampM M (y 1)| = _
-  rw [clamp_eq M _ h0, clamp_eq M _ h1]
-  rfl
-
-lemma star_ineq (b P y3 : ℝ) (hb0 : 0 ≤ b) (hb1 : b ≤ 1) (hP : 0 ≤ P) (hy : -min 1 P < y3) :
-    -min 1 (b ^ 2 * P) < (1 - b) + b * y3 := by
-  rcases eq_or_lt_of_le hb0 with h | h
-  · subst h; simp
-  · have h1 : b * (-min 1 P) < b * y3 := mul_lt_mul_of_pos_left hy h
-    rcases min_cases 1 P with ⟨hm, hmle⟩ | ⟨hm, hmlt⟩ <;>
-    rcases min_cases 1 (b ^ 2 * P) with ⟨hm', hm'le⟩ | ⟨hm', hm'lt⟩ <;>
-    rw [hm] at h1 <;> rw [hm'] <;>
-    nlinarith [mul_nonneg (sub_nonneg.2 hb1) hb0, sq_nonneg (1 - b), mul_nonneg hb0 hP,
-      mul_nonneg (mul_nonneg hb0 hb0) hP]
-
-lemma XX_open : IsOpen XX :=
-  isOpen_lt (f := fun y : E4 => fX (y 0) (y 1)) (g := fun y : E4 => y 3)
-    (by unfold fX; fun_prop) (by fun_prop)
-
-lemma c_mem : (toLp 2 ![0, 0, 0, 1] : E4) ∈ XX := by
-  show fX _ _ < _
-  simp [fX]
-
-lemma XX_star : StarConvex ℝ (toLp 2 ![0, 0, 0, 1] : E4) XX := by
-  intro y hy a b ha hb hab
-  have hy' : fX (y 0) (y 1) < y 3 := hy
-  have e0 : (a • (toLp 2 ![0, 0, 0, 1] : E4) + b • y) 0 = b * y 0 := by simp
-  have e1 : (a • (toLp 2 ![0, 0, 0, 1] : E4) + b • y) 1 = b * y 1 := by simp
-  have e3 : (a • (toLp 2 ![0, 0, 0, 1] : E4) + b • y) 3 = a + b * y 3 := by simp
-  change fX ((a • (toLp 2 ![0, 0, 0, 1] : E4) + b • y) 0)
-    ((a • (toLp 2 ![0, 0, 0, 1] : E4) + b • y) 1) < (a • (toLp 2 ![0, 0, 0, 1] : E4) + b • y) 3
-  rw [e0, e1, e3]
-  have ha' : a = 1 - b := by linarith
-  rw [ha']
-  unfold fX at hy' ⊢
-  rw [show b * y 0 * (b * y 1) = b ^ 2 * (y 0 * y 1) by ring, abs_mul, abs_of_nonneg (sq_nonneg b)]
-  exact star_ineq b _ _ hb (by linarith) (abs_nonneg _) hy'
-
-lemma XX_lip : IsLipschitzDomain (m := 3) XX := by
-  refine ⟨XX_open, (XX_star.isPathConnected c_mem).isConnected, ?_⟩
-  intro x _
-  refine ⟨1, one_pos, FX (|x 0| + |x 1| + 1), Real.toNNReal (2 * (|x 0| + |x 1| + 1)),
-    FX_lip _ (by positivity), LinearIsometryEquiv.refl ℝ _, ?_⟩
-  ext y
-  simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, Metric.mem_ball]
-  have hb : dist y x < 1 → FX (|x 0| + |x 1| + 1)
-      (toLp 2 fun i : Fin 3 => (LinearIsometryEquiv.refl ℝ E4) y i.castSucc) = fX (y 0) (y 1) := by
-    intro hd
-    have h0 := PiLp.dist_apply_le y x 0
-    have h1 := PiLp.dist_apply_le y x 1
-    rw [Real.dist_eq] at h0 h1
-    have a0 := abs_sub_abs_le_abs_sub (y 0) (x 0)
-    have a1 := abs_sub_abs_le_abs_sub (y 1) (x 1)
-    exact FX_eq _ y (by linarith [abs_nonneg (x 1)]) (by linarith [abs_nonneg (x 0)])
-  constructor
-  · rintro ⟨hy, hd⟩
-    refine ⟨?_, hd⟩
-    rw [hb hd]
-    exact hy
-  · rintro ⟨hy, hd⟩
-    refine ⟨?_, hd⟩
-    rw [hb hd] at hy
-    exact hy
-
-def WW : Matrix (Fin 4) (Fin 3) ℝ := !![0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1]
-
-lemma WW_orth : WW.transpose * WW = 1 := by
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp [WW, Matrix.mul_apply, Fin.sum_univ_four]
-
-def phi (x : E4) : E3 := toLp 2 (WW.transpose.mulVec (ofLp x))
-
-lemma phi0 (x : E4) : phi x 0 = x 1 := by
-  simp [phi, WW, Matrix.mulVec, dotProduct, Fin.sum_univ_four]
-lemma phi1 (x : E4) : phi x 1 = x 2 := by
-  simp [phi, WW, Matrix.mulVec, dotProduct, Fin.sum_univ_four]
-lemma phi2 (x : E4) : phi x 2 = x 3 := by
-  simp [phi, WW, Matrix.mulVec, dotProduct, Fin.sum_univ_four]
-
-lemma memY (z : E3) (h0 : z 0 ≠ 0) (h2 : -1 < z 2) : z ∈ phi '' XX := by
-  refine ⟨toLp 2 ![1 / z 0, z 0, z 1, z 2], ?_, ?_⟩
-  · show fX _ _ < _
-    simp [fX, h0]
-    linarith
-  · ext j
-    fin_cases j
-    · simp [phi0]
-    · simp [phi1]
-    · simp [phi2]
-
-lemma notY (z : E3) (h0 : z 0 = 0) (h2 : z 2 ≤ 0) : z ∉ phi '' XX := by
-  rintro ⟨x, hx, rfl⟩
-  rw [phi0] at h0
-  rw [phi2] at h2
-  have hx' : fX (x 0) (x 1) < x 3 := hx
-  rw [h0] at hx'
-  simp [fX] at hx'
+lemma norm_pr_le (y : EuclideanSpace ℝ (Fin 4)) : ‖pr y‖ ≤ ‖y‖ := by
+  rw [EuclideanSpace.norm_eq, EuclideanSpace.norm_eq]
+  apply Real.sqrt_le_sqrt
+  rw [Fin.sum_univ_castSucc (fun i : Fin 4 => ‖y i‖ ^ 2)]
+  simp only [pr_apply]
+  have : 0 ≤ ‖y (Fin.last 3)‖ ^ 2 := by positivity
   linarith
 
-lemma core (Y : Set E3) (p : E3) (r : ℝ) (hr : 0 < r) (G H : E3 → ℝ) (e : E3)
-    (hG : Continuous G) (hH : Continuous H)
-    (hGe : ∀ y (t : ℝ), G (y + t • e) = G y) (hHe : ∀ y (t : ℝ), H (y + t • e) = H y + t)
-    (he : ‖e‖ = 1)
-    (key : ∀ y, dist y p < r → (y ∈ Y ↔ G y < H y))
-    (hp0 : p 0 = 0) (hp2 : p 2 = -1 / 2)
-    (memY : ∀ z : E3, z 0 ≠ 0 → -1 < z 2 → z ∈ Y)
-    (notY : ∀ z : E3, z 0 = 0 → z 2 ≤ 0 → z ∉ Y) : False := by
-  have hA : H p ≤ G p := by
-    by_contra h
-    rw [not_le] at h
-    exact notY p hp0 (by rw [hp2]; norm_num) ((key p (by simpa using hr)).2 h)
-  have hB : G p ≤ H p := by
-    by_contra h
-    rw [not_le] at h
-    have hU : IsOpen {y | H y < G y} := isOpen_lt hH hG
-    obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.1 hU p h
-    set d := min ε r / 2 with hd
-    have hd0 : 0 < d := by positivity
-    have hdε : d < ε := by have := min_le_left ε r; linarith
-    have hdr : d < r := by have := min_le_right ε r; linarith
-    set q := p + PiLp.single 2 (0 : Fin 3) d with hq
-    have hqp : dist q p = d := by
-      rw [hq, dist_eq_norm, add_sub_cancel_left]
-      simp [abs_of_pos hd0]
-    have hq0 : q 0 ≠ 0 := by simp [hq, hp0, hd0.ne']
-    have hq2 : -1 < q 2 := by simp [hq, hp2]; norm_num
-    have h1 := (key q (by rw [hqp]; exact hdr)).1 (memY q hq0 hq2)
-    have h2 : q ∈ {y | H y < G y} := hball (by rw [Metric.mem_ball, hqp]; exact hdε)
-    exact absurd h2 (not_lt.2 h1.le)
-  set t := min (r / 2) (1 / 4) with ht
-  have ht0 : 0 < t := by positivity
-  have htr : t < r := by have := min_le_left (r / 2) (1 / 4); linarith
-  have ht4 : t ≤ 1 / 4 := min_le_right _ _
-  have heb : ∀ i, |e i| ≤ 1 := by
-    intro i
-    have := PiLp.norm_apply_le e i
-    rwa [Real.norm_eq_abs, he] at this
-  have hdist : ∀ s : ℝ, dist (p + s • e) p = |s| := by
-    intro s
-    rw [dist_eq_norm, add_sub_cancel_left, norm_smul, he, Real.norm_eq_abs, mul_one]
-  by_cases h0 : e 0 = 0
-  · have hin : dist (p + t • e) p < r := by rw [hdist, abs_of_pos ht0]; exact htr
-    have hq0 : (p + t • e) 0 = 0 := by simp [hp0, h0]
-    have hq2 : (p + t • e) 2 ≤ 0 := by
-      have := (abs_le.1 (heb 2)).2
-      simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, hp2]
-      nlinarith
-    apply notY _ hq0 hq2
-    rw [key _ hin, hGe, hHe]
-    linarith
-  · have hin : dist (p + (-t) • e) p < r := by rw [hdist, abs_neg, abs_of_pos ht0]; exact htr
-    have hq0 : (p + (-t) • e) 0 ≠ 0 := by
-      simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, hp0, zero_add]
-      exact mul_ne_zero (neg_ne_zero.2 ht0.ne') h0
-    have hq2 : -1 < (p + (-t) • e) 2 := by
-      have := (abs_le.1 (heb 2)).1
-      have := (abs_le.1 (heb 2)).2
-      simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, hp2]
-      nlinarith
-    have := (key _ hin).1 (memY _ hq0 hq2)
-    rw [hGe, hHe] at this
-    linarith
+lemma pr_sub (y z : EuclideanSpace ℝ (Fin 4)) : pr z - pr y = pr (z - y) := by
+  ext i; simp [pr_apply]
 
-lemma YY_not : ¬ IsLipschitzDomain (m := 2) (phi '' XX) := by
-  rintro ⟨-, -, hb⟩
-  set p : E3 := toLp 2 ![0, 0, -1 / 2] with hp
-  have hp0 : p 0 = 0 := by simp [hp]
-  have hp2 : p 2 = -1 / 2 := by simp [hp]
-  have hpY : p ∉ phi '' XX := notY p hp0 (by rw [hp2]; norm_num)
-  have hfr : p ∈ frontier (phi '' XX) := by
-    show p ∈ closure (phi '' XX) \ interior (phi '' XX)
-    refine ⟨?_, fun h => hpY (interior_subset h)⟩
-    rw [Metric.mem_closure_iff]
-    intro ε hε
-    refine ⟨p + PiLp.single 2 (0 : Fin 3) (ε / 2), ?_, ?_⟩
-    · apply memY
-      · simp [hp0, hε.ne']
-      · simp [hp2]; norm_num
-    · rw [dist_self_add_right]
-      simp [abs_of_pos hε]
-      linarith
-  obtain ⟨r, hr, F, K, hF, Q, hEq⟩ := hb p hfr
-  refine core (phi '' XX) p r hr (fun y => F (toLp 2 fun i : Fin 2 => Q y i.castSucc))
-    (fun y => Q y (Fin.last 2)) (Q.symm (PiLp.single 2 (Fin.last 2) 1)) ?_ ?_ ?_ ?_ ?_ ?_ hp0 hp2
-    memY notY
-  · exact hF.continuous.comp (by fun_prop)
-  · fun_prop
-  · intro y t
-    simp only [map_add, map_smul, LinearIsometryEquiv.apply_symm_apply]
-    congr 2
-    funext i
-    fin_cases i <;> simp
-  · intro y t
-    simp
-  · simp
-  · intro y hy
-    have := Set.ext_iff.1 hEq y
-    simp only [Set.mem_inter_iff, Metric.mem_ball, Set.mem_ofPred_eq] at this
+/-- the domain -/
+def Xs : Set (EuclideanSpace ℝ (Fin 4)) := {y | 1 < ‖pr y‖ * y (Fin.last 3)}
+
+noncomputable def lift (x : EuclideanSpace ℝ (Fin 3)) (t : ℝ) : EuclideanSpace ℝ (Fin 4) :=
+  WithLp.toLp 2 (Fin.snoc (α := fun _ => ℝ) (WithLp.ofLp x) t)
+
+lemma pr_lift (x : EuclideanSpace ℝ (Fin 3)) (t : ℝ) : pr (lift x t) = x := by
+  ext i; simp [pr_apply, lift]
+
+lemma lift_last (x : EuclideanSpace ℝ (Fin 3)) (t : ℝ) : lift x t (Fin.last 3) = t := by
+  show Fin.snoc (α := fun _ => ℝ) (WithLp.ofLp x) t (Fin.last 3) = t
+  exact Fin.snoc_last _ _
+
+lemma lift_pr (y : EuclideanSpace ℝ (Fin 4)) : lift (pr y) (y (Fin.last 3)) = y := by
+  ext i
+  refine Fin.lastCases ?_ (fun j => ?_) i
+  · exact lift_last _ _
+  · simp [lift, pr_apply]
+
+lemma isOpen_Xs : IsOpen Xs :=
+  isOpen_lt continuous_const
+    ((continuous_norm.comp continuous_pr).mul (PiLp.continuous_apply 2 _ _))
+
+lemma isConnected_Xs : IsConnected Xs := by
+  have hS : IsConnected (({0}ᶜ : Set (EuclideanSpace ℝ (Fin 3))) ×ˢ Set.Ioi (0:ℝ)) := by
+    refine (isConnected_compl_singleton_of_one_lt_rank ?_ 0).prod isConnected_Ioi
+    rw [← Module.finrank_eq_rank, finrank_euclideanSpace]; norm_num
+  have himg : (fun p : EuclideanSpace ℝ (Fin 3) × ℝ => lift p.1 (1 / ‖p.1‖ + p.2)) ''
+      (({0}ᶜ : Set (EuclideanSpace ℝ (Fin 3))) ×ˢ Set.Ioi (0:ℝ)) = Xs := by
+    ext y
     constructor
-    · intro h
-      exact (this.1 ⟨h, hy⟩).1
-    · intro h
-      exact (this.2 ⟨h, hy⟩).1
+    · rintro ⟨⟨x, u⟩, ⟨hx, hu⟩, rfl⟩
+      simp only [Set.mem_compl_iff, Set.mem_singleton_iff, Set.mem_Ioi] at hx hu
+      have hn : 0 < ‖x‖ := norm_pos_iff.2 hx
+      show 1 < ‖pr _‖ * _
+      rw [pr_lift, lift_last, mul_add, mul_one_div_cancel hn.ne']
+      have := mul_pos hn hu
+      linarith
+    · intro hy
+      have hy' : 1 < ‖pr y‖ * y (Fin.last 3) := hy
+      have hn : 0 < ‖pr y‖ := by
+        by_contra h
+        have : ‖pr y‖ = 0 := le_antisymm (not_lt.1 h) (norm_nonneg _)
+        rw [this, zero_mul] at hy'; linarith
+      refine ⟨⟨pr y, y (Fin.last 3) - 1 / ‖pr y‖⟩, ⟨?_, ?_⟩, ?_⟩
+      · simpa using hn.ne'
+      · show 0 < y (Fin.last 3) - 1 / ‖pr y‖
+        rw [sub_pos, div_lt_iff₀ hn]; linarith
+      · simp only
+        rw [add_sub_cancel, lift_pr]
+  rw [← himg]
+  refine hS.image _ ?_
+  have hc : ContinuousOn (fun p : EuclideanSpace ℝ (Fin 3) × ℝ =>
+      (Fin.snoc (α := fun _ => ℝ) (WithLp.ofLp p.1) (1 / ‖p.1‖ + p.2)))
+      (({0}ᶜ : Set (EuclideanSpace ℝ (Fin 3))) ×ˢ Set.Ioi (0:ℝ)) := by
+    refine ContinuousOn.finSnoc ?_ ?_
+    · exact ((PiLp.continuous_ofLp 2 _).comp continuous_fst).continuousOn
+    · refine ContinuousOn.add ?_ continuous_snd.continuousOn
+      refine ContinuousOn.div continuousOn_const
+        (continuous_norm.comp continuous_fst).continuousOn ?_
+      rintro ⟨x, u⟩ ⟨hx, -⟩
+      simpa using hx
+  exact (PiLp.continuous_toLp 2 _).comp_continuousOn hc
 
-end OMA.S_mo_337540
+lemma lip (c : ℝ) (hc : 0 < c) :
+    LipschitzWith (Real.toNNReal (1 / c ^ 2))
+      (fun x : EuclideanSpace ℝ (Fin 3) => 1 / max ‖x‖ c) := by
+  refine LipschitzWith.of_dist_le_mul fun a b => ?_
+  have ha : c ≤ max ‖a‖ c := le_max_right _ _
+  have hb : c ≤ max ‖b‖ c := le_max_right _ _
+  have ha0 : 0 < max ‖a‖ c := lt_of_lt_of_le hc ha
+  have hb0 : 0 < max ‖b‖ c := lt_of_lt_of_le hc hb
+  rw [Real.coe_toNNReal _ (by positivity), Real.dist_eq, div_sub_div _ _ ha0.ne' hb0.ne',
+    abs_div, abs_of_pos (mul_pos ha0 hb0)]
+  have h1 : |1 * max ‖b‖ c - max ‖a‖ c * 1| ≤ dist a b := by
+    rw [one_mul, mul_one, abs_sub_comm]
+    refine (abs_max_sub_max_le_abs _ _ _).trans ?_
+    rw [dist_eq_norm]
+    exact abs_norm_sub_norm_le a b
+  have h2 : c ^ 2 ≤ max ‖a‖ c * max ‖b‖ c := by
+    rw [sq]; exact mul_le_mul ha hb hc.le ha0.le
+  rw [div_le_iff₀ (mul_pos ha0 hb0)]
+  calc |1 * max ‖b‖ c - max ‖a‖ c * 1| ≤ dist a b := h1
+    _ = 1 / c ^ 2 * dist a b * c ^ 2 := by field_simp
+    _ ≤ 1 / c ^ 2 * dist a b * (max ‖a‖ c * max ‖b‖ c) := by
+        apply mul_le_mul_of_nonneg_left h2; positivity
+
+lemma lipDom_Xs : OMA.S_mo_337540.IsLipschitzDomain Xs := by
+  refine ⟨isOpen_Xs, isConnected_Xs, ?_⟩
+  intro y hy
+  rw [isOpen_Xs.frontier_eq] at hy
+  have hcl : y ∈ {y : EuclideanSpace ℝ (Fin 4) | 1 ≤ ‖pr y‖ * y (Fin.last 3)} :=
+    closure_lt_subset_le continuous_const
+      ((continuous_norm.comp continuous_pr).mul (PiLp.continuous_apply 2 _ _)) hy.1
+  have hcl' : 1 ≤ ‖pr y‖ * y (Fin.last 3) := hcl
+  have hn : 0 < ‖pr y‖ := by
+    by_contra h
+    have : ‖pr y‖ = 0 := le_antisymm (not_lt.1 h) (norm_nonneg _)
+    rw [this, zero_mul] at hcl'; linarith
+  set c := ‖pr y‖ / 2 with hcdef
+  have hc : 0 < c := by positivity
+  refine ⟨c, hc, fun x => 1 / max ‖x‖ c, Real.toNNReal (1 / c ^ 2), lip c hc,
+    LinearIsometryEquiv.refl ℝ _, ?_⟩
+  ext z
+  simp only [Set.mem_inter_iff, Set.mem_setOf_eq, LinearIsometryEquiv.coe_refl, id]
+  constructor
+  · rintro ⟨hz, hzb⟩
+    refine ⟨?_, hzb⟩
+    have hz' : 1 < ‖pr z‖ * z (Fin.last 3) := hz
+    have hd : ‖pr z - pr y‖ < c := by
+      rw [pr_sub]; exact lt_of_le_of_lt (norm_pr_le _) (by simpa [dist_eq_norm] using hzb)
+    have hpz : c < ‖pr z‖ := by
+      have := norm_sub_norm_le (pr y) (pr z)
+      rw [norm_sub_rev] at this
+      linarith
+    have hm : max ‖pr z‖ c = ‖pr z‖ := max_eq_left hpz.le
+    show 1 / max ‖pr z‖ c < z (Fin.last 3)
+    rw [hm, div_lt_iff₀ (hc.trans hpz)]; linarith
+  · rintro ⟨hz, hzb⟩
+    refine ⟨?_, hzb⟩
+    have hd : ‖pr z - pr y‖ < c := by
+      rw [pr_sub]; exact lt_of_le_of_lt (norm_pr_le _) (by simpa [dist_eq_norm] using hzb)
+    have hpz : c < ‖pr z‖ := by
+      have := norm_sub_norm_le (pr y) (pr z)
+      rw [norm_sub_rev] at this
+      linarith
+    have hm : max ‖pr z‖ c = ‖pr z‖ := max_eq_left hpz.le
+    have hz' : 1 / max ‖pr z‖ c < z (Fin.last 3) := hz
+    show 1 < ‖pr z‖ * z (Fin.last 3)
+    rw [hm, div_lt_iff₀ (hc.trans hpz)] at hz'; linarith
+
+lemma image_Xs : pr '' Xs = {0}ᶜ := by
+  ext x
+  constructor
+  · rintro ⟨y, hy, rfl⟩ h
+    have hy' : 1 < ‖pr y‖ * y (Fin.last 3) := hy
+    simp only [Set.mem_singleton_iff] at h
+    rw [h, norm_zero, zero_mul] at hy'; linarith
+  · intro hx
+    have hn : 0 < ‖x‖ := norm_pos_iff.2 (by simpa using hx)
+    refine ⟨lift x (2 / ‖x‖), ?_, pr_lift _ _⟩
+    show 1 < ‖pr _‖ * _
+    rw [pr_lift, lift_last, mul_div_cancel₀ _ hn.ne']; norm_num
+
+lemma not_lipDom : ¬ OMA.S_mo_337540.IsLipschitzDomain ({0}ᶜ : Set (EuclideanSpace ℝ (Fin 3))) := by
+  rintro ⟨-, -, h⟩
+  have h0 : (0 : EuclideanSpace ℝ (Fin 3)) ∈ frontier ({0}ᶜ : Set (EuclideanSpace ℝ (Fin 3))) := by
+    rw [frontier_compl, frontier, closure_singleton, interior_singleton]; simp
+  obtain ⟨r, hr, F, K, -, Q, hQ⟩ := h 0 h0
+  set e : EuclideanSpace ℝ (Fin 3) := EuclideanSpace.single (Fin.last 2) 1
+  set q : EuclideanSpace ℝ (Fin 3) := Q.symm (-(r / 2) • e)
+  have hQq : Q q = -(r / 2) • e := by simp [q]
+  have hqn : ‖q‖ = r / 2 := by
+    simp only [q, LinearIsometryEquiv.norm_map, norm_smul, e, EuclideanSpace.norm_single,
+      norm_one, mul_one, norm_neg, Real.norm_eq_abs]
+    exact abs_of_pos (by positivity)
+  have hqb : q ∈ Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) r := by
+    rw [mem_ball_zero_iff, hqn]; linarith
+  have hq0 : q ≠ 0 := by
+    intro h; rw [h, norm_zero] at hqn; linarith
+  have hq : q ∈ ({0}ᶜ : Set (EuclideanSpace ℝ (Fin 3))) ∩ Metric.ball 0 r := ⟨hq0, hqb⟩
+  have h0b : (0 : EuclideanSpace ℝ (Fin 3)) ∈ Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) r :=
+    Metric.mem_ball_self hr
+  rw [hQ] at hq
+  have hn0 : (0 : EuclideanSpace ℝ (Fin 3)) ∉
+      {y | F (WithLp.toLp 2 fun i : Fin 2 => Q y i.castSucc) < Q y (Fin.last 2)} ∩
+        Metric.ball 0 r := by
+    rw [← hQ]; simp
+  have hq1 := hq.1
+  simp only [Set.mem_setOf_eq, hQq] at hq1
+  apply hn0
+  refine ⟨?_, h0b⟩
+  have e1 : (WithLp.toLp 2 fun i : Fin 2 => ((-(r / 2) • e) i.castSucc)) =
+      (WithLp.toLp 2 fun _ : Fin 2 => (0:ℝ)) := by
+    ext i
+    fin_cases i <;> simp [e]
+  have e2 : (-(r / 2) • e) (Fin.last 2) = -(r / 2) := by simp [e]
+  rw [e1, e2] at hq1
+  have hz : (WithLp.toLp 2 fun i : Fin 2 => (Q 0) i.castSucc) =
+      (WithLp.toLp 2 fun _ : Fin 2 => (0:ℝ)) := by
+    ext i; simp
+  have hz2 : (Q 0) (Fin.last 2) = 0 := by simp
+  show F (WithLp.toLp 2 fun i : Fin 2 => (Q 0) i.castSucc) < (Q 0) (Fin.last 2)
+  rw [hz, hz2]
+  linarith
+
+end OMA.P250b
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_337540.main) := by
   intro h
-  exact OMA.S_mo_337540.YY_not (h 3 2 (by norm_num) (by norm_num) OMA.S_mo_337540.XX
-    OMA.S_mo_337540.XX_lip OMA.S_mo_337540.WW OMA.S_mo_337540.WW_orth)
+  let W : Matrix (Fin 4) (Fin 3) ℝ := Matrix.of fun i j => if i = j.castSucc then 1 else 0
+  have hW : W.transpose * W = 1 := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> simp [W, Matrix.mul_apply, Fin.sum_univ_four, Matrix.one_apply]
+  have key := h 3 2 (by norm_num) (by norm_num) OMA.P250b.Xs OMA.P250b.lipDom_Xs W hW
+  have hf : (fun x : EuclideanSpace ℝ (Fin (3 + 1)) =>
+      (WithLp.toLp 2 (W.transpose.mulVec (WithLp.ofLp x)) : EuclideanSpace ℝ (Fin (2 + 1)))) =
+      OMA.P250b.pr := by
+    funext x
+    ext j
+    fin_cases j <;> simp [W, Matrix.mulVec, dotProduct, Fin.sum_univ_four, OMA.P250b.pr_apply]
+  rw [hf, OMA.P250b.image_Xs] at key
+  exact OMA.P250b.not_lipDom key

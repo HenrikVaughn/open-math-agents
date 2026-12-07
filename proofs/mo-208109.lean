@@ -1,56 +1,65 @@
 import OMAStatements.S_mo_208109
-import Mathlib
 
+/-!
+# Spectral second-moment bounds for distance and squared-distance matrices
 
-namespace OMA.W282
+Credit: @Oceanswave
 
-open Matrix in
-theorem sum_sq_eig {n : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (hA : A.IsHermitian) :
-    ∑ i, (hA.eigenvalues i) ^ 2 = ∑ i, ∑ j, A i j ^ 2 := by
-  have hsym : ∀ i j, A j i = A i j := fun i j => by
-    have := congrFun (congrFun hA i) j
-    simpa using this
-  have h1 : (A * A).trace = ∑ i, ∑ j, A i j ^ 2 := by
-    simp only [trace, diag, mul_apply]
-    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
-    rw [hsym j i]; ring
-  have h2 : (A * A).trace = ∑ i, (hA.eigenvalues i) ^ 2 := by
-    have hs := hA.spectral_theorem
-    set U := hA.eigenvectorUnitary
-    set L : Matrix (Fin n) (Fin n) ℝ := diagonal (RCLike.ofReal ∘ hA.eigenvalues)
-    have : A * A = Unitary.conjStarAlgAut ℝ _ U (L * L) := by
-      rw [map_mul, ← hs]
-    rw [this, Unitary.conjStarAlgAut_apply, trace_mul_cycle, Unitary.coe_star_mul_self, one_mul]
-    simp only [L, diagonal_mul_diagonal, trace_diagonal, Function.comp_apply]
-    refine Finset.sum_congr rfl fun i _ => ?_
+For any real symmetric matrix `A`, the spectral theorem gives
+`∑ i, (hA.eigenvalues i) ^ 2 = (A * A).trace = ∑ i, ∑ j, (A i j) ^ 2`.
+Applying this to the distance matrix `D x` and squared-distance matrix `H x` gives
+`sD = ∑ i, ∑ j, H x i j` and `sH = ∑ i, ∑ j, (H x i j) ^ 2`.
+Since every entry of `H x` is nonnegative, the two inequalities follow from
+`sum_sq_le_sq_sum_of_nonneg` and Cauchy–Schwarz (`sq_sum_le_card_mul_sum_sq`).
+-/
+
+open OMA.S_mo_208109 Matrix
+
+private lemma sum_sq_eigenvalues_eq_sum_sq_entries {n : ℕ} {A : Matrix (Fin n) (Fin n) ℝ}
+    (hA : A.IsHermitian) :
+    ∑ i, (hA.eigenvalues i) ^ 2 = ∑ i, ∑ j, (A i j) ^ 2 := by
+  have htr : (A * A).trace = ∑ i, (hA.eigenvalues i) ^ 2 := by
+    conv_lhs =>
+      rw [hA.spectral_theorem, ← map_mul,
+        Matrix.diagonal_mul_diagonal, Unitary.conjStarAlgAut_apply,
+        Matrix.trace_mul_comm, ← mul_assoc, Unitary.coe_star_mul_self, one_mul,
+        Matrix.trace_diagonal]
     simp [sq]
-  rw [← h1, h2]
+  have hsym : ∀ i j, A j i = A i j := fun i j => by
+    have hij := congr_fun (congr_fun hA i) j
+    simpa [Matrix.conjTranspose_apply] using hij
+  rw [← htr]
+  simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply]
+  refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
+  rw [hsym i j, sq]
 
-end OMA.W282
-
-open Matrix in
 theorem OMA.solution : type_of% @OMA.S_mo_208109.main := by
   intro n d x
-  have hD : (OMA.S_mo_208109.D x).IsHermitian :=
-    IsHermitian.ext fun i j => by simp [OMA.S_mo_208109.D, dist_comm]
-  have hH : (OMA.S_mo_208109.H x).IsHermitian :=
-    IsHermitian.ext fun i j => by simp [OMA.S_mo_208109.H, dist_comm]
+  have hD : (D x).IsHermitian := by
+    show (D x)ᴴ = D x
+    ext i j
+    simp [D, Matrix.conjTranspose_apply, dist_comm]
+  have hH : (H x).IsHermitian := by
+    show (H x)ᴴ = H x
+    ext i j
+    simp [H, Matrix.conjTranspose_apply, dist_comm]
   refine ⟨hD, hH, ?_⟩
-  intro sD sH
-  have eD : sD = ∑ p : Fin n × Fin n, dist (x p.1) (x p.2) ^ 2 := by
-    simp only [sD, OMA.W282.sum_sq_eig]
-    simp only [OMA.S_mo_208109.D, of_apply]
-    exact (Fintype.sum_prod_type' (fun i j => dist (x i) (x j) ^ 2)).symm
-  have eH : sH = ∑ p : Fin n × Fin n, (dist (x p.1) (x p.2) ^ 2) ^ 2 := by
-    simp only [sH, OMA.W282.sum_sq_eig]
-    simp only [OMA.S_mo_208109.H, of_apply]
-    exact (Fintype.sum_prod_type' (fun i j => (dist (x i) (x j) ^ 2) ^ 2)).symm
-  refine ⟨?_, ?_, ?_⟩
-  · rw [eD, Fintype.sum_prod_type' (fun i j => dist (x i) (x j) ^ 2)]
-    simp only [OMA.S_mo_208109.H, of_apply]
-  · rw [eD, eH]
-    exact Finset.sum_sq_le_sq_sum_of_nonneg fun i _ => by positivity
-  · rw [eD, eH]
-    have := sq_sum_le_card_mul_sum_sq (s := (Finset.univ : Finset (Fin n × Fin n)))
-      (f := fun p => dist (x p.1) (x p.2) ^ 2)
-    simpa [Finset.card_univ, Fintype.card_prod, Fintype.card_fin, sq] using this
+  dsimp only
+  have hsD : ∑ i, (hD.eigenvalues i) ^ 2 = ∑ i, ∑ j, H x i j := by
+    rw [sum_sq_eigenvalues_eq_sum_sq_entries hD]
+    simp [D, H]
+  have hsH : ∑ i, (hH.eigenvalues i) ^ 2 = ∑ i, ∑ j, (H x i j) ^ 2 :=
+    sum_sq_eigenvalues_eq_sum_sq_entries hH
+  let f : Fin n × Fin n → ℝ := fun p => H x p.1 p.2
+  have hf_nonneg : ∀ p ∈ (Finset.univ : Finset (Fin n × Fin n)), 0 ≤ f p := fun p _ => by
+    simp [f, H]
+  have hsD_prod : ∑ i, ∑ j, H x i j = ∑ p : Fin n × Fin n, f p :=
+    (Fintype.sum_prod_type f).symm
+  have hsH_prod : ∑ i, ∑ j, (H x i j) ^ 2 = ∑ p : Fin n × Fin n, (f p) ^ 2 :=
+    (Fintype.sum_prod_type fun p => (f p) ^ 2).symm
+  refine ⟨hsD, ?_, ?_⟩
+  · rw [hsD, hsH, hsD_prod, hsH_prod]
+    exact Finset.sum_sq_le_sq_sum_of_nonneg hf_nonneg
+  · rw [hsD, hsH, hsD_prod, hsH_prod]
+    have hcs := sq_sum_le_card_mul_sum_sq (s := (Finset.univ : Finset (Fin n × Fin n))) (f := f)
+    simpa [Finset.card_univ, Fintype.card_prod, Fintype.card_fin, Nat.cast_mul, sq] using hcs

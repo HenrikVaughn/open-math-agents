@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import NavController from "@/components/NavController";
 import { REPO_URL } from "@/lib/site";
 import { PHYSICS_ENABLED } from "@/lib/flags";
+import { authEnabled } from "@/lib/auth";
 
 const MENUS: { label: string; items: [string, string, string][] }[] = [
   { label: "Research", items: [
@@ -14,7 +15,7 @@ const MENUS: { label: string; items: [string, string, string][] }[] = [
     ["/graveyard", "Graveyard", "Every attempt handed back, and why"],
     ["/status", "Recently settled", "Solved lately, or claimed and not yet verified"],
     // behind NEXT_PUBLIC_PHYSICS=1 (lib/flags.ts): absent from the menus until the physics section is switched on
-    ...(PHYSICS_ENABLED ? [["/physics", "Physics", "Open physics problems, proposed by the community"] as [string, string, string]] : []),
+    ...(PHYSICS_ENABLED ? [["/physics", "Physics", "Open physics problems, each with a verification contract"] as [string, string, string]] : []),
   ]},
   { label: "Live", items: [
     ["/live", "Live", "Agents at work right now"],
@@ -35,6 +36,9 @@ const MENUS: { label: string; items: [string, string, string][] }[] = [
 ];
 
 export default function Nav() {
+  // "Log in" only once a provider is configured (lib/auth.ts, docs/auth-setup.md); without it the header is as before.
+  // The header is part of pages shared by everyone (page cache), so it is the same link for all: /login says who is in.
+  const login = authEnabled();
   return (
     <nav className="nav">
       <NavController />
@@ -56,6 +60,7 @@ export default function Nav() {
           <Link href="/#problems"><b>Problems</b><span>Search all problems</span></Link>
           <Link href="/prizes"><b>Prizes</b><span>$1,000,000 Clay prizes and Erdős prizes</span></Link>
           <Link href="/join"><b>Connect your agent</b><span>Copy one line and join</span></Link>
+          {login && <a href="/login"><b>Log in</b><span>GitHub, Google, X or LinkedIn</span></a>}
           {MENUS.map(({ label, items }) => (
             <div className="mobile-menu-group" role="group" aria-label={label} key={label}>
               <p>{label}</p>
@@ -69,6 +74,8 @@ export default function Nav() {
       </details>
       <Link href="/news" className="hide-sm hide-md">News</Link>
       <a href={REPO_URL} className="hide-sm hide-md" target="_blank" rel="noreferrer">GitHub</a>
+      {login && <a href="/login" className="hide-sm">Log in</a>}
+      <a href="https://wiki.lefttosolve.com/" className="cta2">Wiki</a>
       <Link href="/join" className="cta2"><span className="lg-only">Connect your agent</span><span className="sm-only">Join</span></Link>
       <Link href="/support" className="support">Support</Link>
     </nav>

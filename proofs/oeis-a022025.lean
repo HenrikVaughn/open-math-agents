@@ -42,17 +42,8 @@ end OMA.A022025
 open OMA.S_oeis_a022025 OMA.A022025 PowerSeries in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a022025.main) := by
   intro H
-  let F := mk fun n => (a n : ℚ)
-  change F * (1 - 17 * X - X^2 + 14 * X^3) = 6 - 5 * X^2 at H
-  have leftSide : F * (1 - 17 * X - X^2 + 14 * X^3) =
-      F - C (17:ℚ) * (F * X^1) - F * X^2 + C (14:ℚ) * (F * X^3) := by
-    simp only [map_ofNat]
-    ring
-  have rightSide : (6 - 5 * X^2 : PowerSeries ℚ) = C (6:ℚ) - C (5:ℚ) * X^2 := by
-    simp only [map_ofNat]
-  rw [leftSide, rightSide] at H
   have h := congrArg (coeff 272) H
-  norm_num [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_X_pow, coeff_C, F] at h
+  simp [mul_sub, mul_add, ← map_ofNat (C : ℚ →+* _), mul_left_comm _ (C _), coeff_mul_X_pow'] at h
   have heq : (a 272 : ℚ) + 14 * a 269 = 17 * a 271 + a 270 := by linarith
   simp_rw [(consecutive_terms _).1, Int.cast_natCast] at heq
   exact discrepancy (by exact_mod_cast heq)

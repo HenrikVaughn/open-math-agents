@@ -1,7 +1,4 @@
 import OMAStatements.S_arxiv_2601_09447
-import Mathlib
-
-namespace OMA2601
 
 open OMA.S_arxiv_2601_09447
 
@@ -25,6 +22,6 @@ theorem T26 : T 26 ≤ 3 * 26 / 2 + 1 := by
   apply Nat.sInf_le
   exact ⟨seq26, rfl, by decide, sorts26⟩
 
-end OMA2601
 
-theorem OMA.solution : type_of% @OMA.S_arxiv_2601_09447.main := ⟨OMA2601.T24, OMA2601.T26⟩
+theorem OMA.solution : type_of% @OMA.S_arxiv_2601_09447.main := ⟨T24, T26⟩
+

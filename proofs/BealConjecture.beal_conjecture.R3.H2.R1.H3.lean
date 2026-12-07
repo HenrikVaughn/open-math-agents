@@ -9,7 +9,7 @@ lemma OMA.BealR3H2.sum4_mod13 (a b : ℕ) (hab : a.Coprime b) :
       (a ^ 4 + b ^ 4) % 13 = 8 ∨ (a ^ 4 + b ^ 4) % 13 = 11) := by
   have hn : ¬ (a % 13 = 0 ∧ b % 13 = 0) := by
     rintro ⟨h1, h2⟩
-    have : 13 ∣ Nat.gcd a b := Nat.dvd_gcd (Nat.dvd_of_mod_eq_zero h1) (Nat.dvd_of_mod_eq_zero h2)
+    have : 13 ∣ Nat.gcd a b := Nat.dvd_gcd (by omega) (by omega)
     rw [hab] at this
     omega
   have key : ∀ x < 13, ∀ y < 13, ¬ (x = 0 ∧ y = 0) →
@@ -18,10 +18,11 @@ lemma OMA.BealR3H2.sum4_mod13 (a b : ℕ) (hab : a.Coprime b) :
   have e : (a ^ 4 + b ^ 4) % 13 = ((a % 13) ^ 4 + (b % 13) ^ 4) % 13 := by
     rw [Nat.add_mod, Nat.pow_mod, Nat.pow_mod b, ← Nat.add_mod]
   rw [e]
-  exact key _ (Nat.mod_lt _ (by norm_num)) _ (Nat.mod_lt _ (by norm_num)) hn
+  exact key _ (by omega) _ (by omega) hn
 
 theorem OMA.solution : OMA.R_BealConjecture_beal_conjecture_R3_H2_R1.H3 := by
   intro a b c r _ _ _ hab _ _ _ hc heq
   have := OMA.BealR3H2.sum4_mod13 a b hab
   rw [heq] at this
   exact this hc
+
